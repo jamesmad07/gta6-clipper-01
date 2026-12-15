@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Longtail Sentry — Solana token due-diligence agent</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --text:#e6edf3; --muted:#8b949e;
+          --accent:#58a6ff; --good:#3fb950; --warn:#d29922; --bad:#f85149; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif; }
+  .wrap { max-width:860px; margin:0 auto; padding:28px 18px 60px; }
+  header h1 { margin:0; font-size:28px; letter-spacing:-.5px; }
+  header h1 span { color:var(--accent); }
+  header p { color:var(--muted); margin:6px 0 0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin-top:18px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  input[type=text] { flex:1; min-width:220px; padding:12px 14px; border-radius:8px; border:1px solid var(--line);
+    background:#0d1117; color:var(--text); font-size:16px; }
+  button { padding:12px 20px; border-radius:8px; border:0; background:var(--accent); color:#fff;
+    font-size:16px; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.55; cursor:default; }
+  .modes { display:flex; gap:8px; margin:12px 0; }
+  .modes button { background:#21262d; color:var(--text); padding:8px 16px; font-size:14px; }
+  .modes button.on { background:var(--accent); color:#fff; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .chip { background:#21262d; border:1px solid var(--line); border-radius:999px; padding:6px 12px;
+    font-size:13px; cursor:pointer; color:var(--text); }
+  .chip:hover { border-color:var(--accent); }
+  .hint { color:var(--muted); font-size:13px; margin-top:10px; }
+  #steps { list-style:none; padding:0; margin:0; color:var(--muted); font-size:14px; }
+  #steps li { padding:3px 0; }
+  #steps li::before { content:"› "; color:var(--accent); }
+  .verdict { border-radius:10px; padding:16px; font-size:18px; margin-bottom:14px; }
+  .verdict.pass { background:#3fb95022; border:1px solid var(--good); }
+  .verdict.caution { background:#d2992222; border:1px solid var(--warn); }
+  .verdict.high-risk { background:#f8514922; border:1px solid var(--bad); }
+  .memo h1 { font-size:22px; }
+  .memo h2 { font-size:17px; margin-top:22px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  .memo table { width:100%; border-collapse:collapse; font-size:14px; margin:10px 0; }
+  .memo th, .memo td { border:1px solid var(--line); padding:7px 10px; text-align:left; }
+  .memo th { background:#21262d; }
+  .memo ul { padding-left:20px; }
+  .memo li { margin:5px 0; font-size:14.5px; line-height:1.5; }
+  .memo p { font-size:14.5px; line-height:1.6; }
+  .memo .meta { color:var(--muted); font-size:13px; }
+  .memo a { color:var(--accent); }
+  .memo code { background:#21262d; padding:1px 5px; border-radius:4px; font-size:13px; }
+  .actions { display:flex; gap:10px; margin-top:14px; }
+  .actions button { background:#21262d; font-size:14px; padding:9px 14px; }
+  footer { color:var(--muted); font-size:12.5px; margin-top:26px; text-align:center; }
+  footer a { color:var(--accent); }
+  .err { color:var(--bad); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Longtail <span>Sentry</span></h1>
+    <p>Solana token due-diligence agent — every figure traceable to live data.
+       Paste a ticker, a coin name, or a Solana mint address.</p>
+  </header>
+
+  <div class="card">
+    <div class="modes">
+      <button id="modeToken" class="on" onclick="setMode('token')">Token investigation</button>
+      <button id="modeWallet" onclick="setMode('wallet')">Wallet holdings</button>
+    </div>
+    <div class="row">
+      <input id="q" type="text" placeholder="e.g. BONK, Jupiter, or a mint address…" autocomplete="off">
+      <button id="go" onclick="run()">Investigate</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="hint">
+      <label><input type="checkbox" id="llm"> Use AI for the Analyst take (needs LLM configured on the server)</label><br>
+      Data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>
+      and <a href="https://www.geckoterminal.com/" target="_blank" rel="noopener">GeckoTerminal</a>
+      (CoinGecko onchain) · Security data by <a href="https://rugcheck.xyz" target="_blank" rel="noopener">RugCheck</a>.
+      Not financial advice.
+    </div>
+  </div>
+
+  <div class="card" id="progressCard" style="display:none">
+    <ul id="steps"></ul>
+  </div>
+
+  <div class="card memo" id="resultCard" style="display:none">
+    <div id="verdict"></div>
+    <div id="memo"></div>
+    <div class="actions">
+      <button onclick="copyMemo()">Copy memo (Markdown)</button>
+      <button onclick="downloadMemo()">Download memo.md</button>
+    </div>
+  </div>
+
+  <footer>
+    Longtail Sentry — built for the CoinGecko × Superteam Long Tail hackathon (AI Agents track).<br>
+    <a href="https://superteam.fun/earn/listing/long-tail-ai-agents-with-coingecko-data" target="_blank" rel="noopener">Bounty listing</a>
+  </footer>
+</div>
+
+<script>
+let mode = 'token';
+let lastMemoMd = '';
+let lastName = 'memo';
+
+const EXAMPLES = {
+  token: ['BONK', 'Jupiter', 'Solana', 'NbZ2xKnwN2L83YEw73PKwXjxxnZKZyjgcL7GceJpump'],
+  wallet: []
+};
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('modeToken').classList.toggle('on', m === 'token');
+  document.getElementById('modeWallet').classList.toggle('on', m === 'wallet');
+  document.getElementById('q').placeholder = m === 'token'
+    ? 'e.g. BONK, Jupiter, or a mint address…'
+    : 'e.g. a Solana wallet address…';
+  renderChips();
+}
+function renderChips() {
+  const box = document.getElementById('chips');
+  box.innerHTML = '';
+  (EXAMPLES[mode] || []).forEach(ex => {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.textContent = ex.length > 20 ? ex.slice(0, 8) + '…' + ex.slice(-4) : ex;
+    b.title = ex;
+    b.onclick = () => { document.getElementById('q').value = ex; run(); };
+    box.appendChild(b);
+  });
+  if (mode === 'token') {
+    const b = document.createElement('button');
+    b.className = 'chip'; b.textContent = '🔥 trending';
+    b.onclick = loadTrending; box.appendChild(b);
+  }
+}
+async function loadTrending() {
+  try {
+    const r = await fetch('/api/trending');
+    const d = await r.json();
+    const box = document.getElementById('chips');
+    box.innerHTML = '';
+    (d.coins || []).forEach(c => {
+      const b = document.createElement('button');
+      b.className = 'chip'; b.textContent = c.symbol ? c.symbol.toUpperCase() : c.id;
+      b.onclick = () => { document.getElementById('q').value = c.id; run(); };
+      box.appendChild(b);
+    });
+  } catch (e) { /* ignore */ }
+}
+async function run() {
+  const q = document.getElementById('q').value.trim();
+  if (!q) return;
+  const go = document.getElementById('go');
+  go.disabled = true;
+  document.getElementById('resultCard').style.display = 'none';
+  const pc = document.getElementById('progressCard');
+  pc.style.display = 'block';
+  document.getElementById('steps').innerHTML = '';
+
+  if (mode === 'wallet') {
+    addStep('Pricing holdings…');
+    try {
+      const r = await fetch('/api/wallet?address=' + encodeURIComponent(q));
+      const d = await r.json();
+      showResult('', d.memo_html || '', d);
+      lastMemoMd = '';
+    } catch (e) {
+      addStep('Error: ' + e.message, true);
+    }
+    go.disabled = false;
+    return;
+  }
+
+  const useLlm = document.getElementById('llm').checked ? '1' : '0';
+  const es = new EventSource('/api/investigate?q=' + encodeURIComponent(q) + '&llm=' + useLlm);
+  es.onmessage = (ev) => {
+    const d = JSON.parse(ev.data);
+    if (d.step) addStep(d.step);
+    if (d.done) {
+      es.close();
+      go.disabled = false;
+      if (d.error) { addStep('Error: ' + d.error, true); return; }
+      lastMemoMd = d.memo_md || '';
+      lastName = (d.symbol || 'memo').toLowerCase();
+      const v = document.getElementById('verdict');
+      const cls = d.verdict === 'PASS' ? 'pass' : d.verdict === 'CAUTION' ? 'caution' : 'high-risk';
+      v.innerHTML = `<div class="verdict ${cls}"><strong>Verdict: ${d.verdict} — ${d.score}/100.</strong> ${escapeHtml(d.summary || '')}</div>
+        <p class="meta">Investigated live in ${d.duration_s}s${d.llm_used ? ' · Analyst take by LLM' : ''}.</p>`;
+      showResult(v.innerHTML, d.memo_html, d);
+    }
+  };
+  es.onerror = () => { es.close(); go.disabled = false; addStep('Connection lost.', true); };
+}
+function addStep(text, isErr) {
+  const li = document.createElement('li');
+  li.textContent = text;
+  if (isErr) li.className = 'err';
+  document.getElementById('steps').appendChild(li);
+}
+function showResult(verdictHtml, memoHtml) {
+  document.getElementById('verdict').innerHTML = verdictHtml;
+  document.getElementById('memo').innerHTML = memoHtml;
+  document.getElementById('resultCard').style.display = 'block';
+  document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth' });
+}
+function escapeHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function copyMemo() {
+  if (!lastMemoMd) return;
+  navigator.clipboard.writeText(lastMemoMd).then(() => alert('Memo copied.'));
+}
+function downloadMemo() {
+  if (!lastMemoMd) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([lastMemoMd], { type: 'text/markdown' }));
+  a.download = 'longtail-sentry-' + lastName + '-memo.md';
+  a.click();
+}
+document.getElementById('q').addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+fetch('/api/config').then(r => r.json()).then(d => {
+  if (!d.llm_available) document.getElementById('llm').disabled = true;
+});
+renderChips();
+</script>
+</body>
+</html>
