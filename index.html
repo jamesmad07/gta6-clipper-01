@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rotation Radar — Where Solana money moves | CoinGecko Long Tail</title>
+<meta name="description" content="Narrative rotation tracker for Solana: which sectors are gaining and losing market share, measured live from CoinGecko data. Built for the CoinGecko Long Tail hackathon.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">◉</span>
+    <div>
+      <h1>ROTATION RADAR</h1>
+      <p class="tagline">Where Solana money moves — measured live from CoinGecko</p>
+    </div>
+  </div>
+  <div class="top-right">
+    <span id="modeBadge" class="badge live">● LIVE DATA</span>
+    <span id="updatedAt" class="updated">loading…</span>
+    <button id="refreshBtn" class="btn" title="Refresh data (cached 10 min)">↻ Refresh</button>
+  </div>
+</header>
+
+<div id="loadBar" class="loadbar"><div id="loadFill"></div><span id="loadMsg">Connecting to CoinGecko…</span></div>
+
+<section class="ticker" id="ticker" aria-label="Market overview">
+  <div class="tick"><span class="k">SOL</span><span class="v" id="tSol">$—</span><span class="d" id="tSolChg">—</span></div>
+  <div class="tick"><span class="k">Total market cap</span><span class="v" id="tMc">$—</span></div>
+  <div class="tick"><span class="k">24h volume</span><span class="v" id="tVol">$—</span></div>
+  <div class="tick"><span class="k">BTC dominance</span><span class="v" id="tBtcDom">—</span></div>
+  <div class="tick"><span class="k">ETH dominance</span><span class="v" id="tEthDom">—</span></div>
+  <div class="tick"><span class="k">Active cryptos</span><span class="v" id="tActive">—</span></div>
+</section>
+
+<section class="hero">
+  <p class="hero-label">THE ROTATION THIS WEEK</p>
+  <h2 id="heroInsight">Loading the rotation…</h2>
+  <p class="hero-sub" id="heroSub"></p>
+</section>
+
+<main>
+  <section class="panel" id="scoreboardPanel">
+    <div class="panel-head">
+      <h2>01 · Rotation scoreboard</h2>
+      <p>Share of the total crypto market per narrative, and how many share-points each sector gained or lost. Flow is measured against today's total market cap — a sector gains share when it falls less, or rises more, than the market.</p>
+    </div>
+    <div class="table-wrap">
+      <table id="scoreTable">
+        <thead>
+          <tr>
+            <th class="l">Sector</th>
+            <th>Market cap</th>
+            <th>Share</th>
+            <th>7d flow <span class="th-sub">share-pts</span></th>
+            <th>30d flow <span class="th-sub">share-pts</span></th>
+            <th>Breadth <span class="th-sub">gainers / 10</span></th>
+            <th>Median 7d</th>
+            <th>Momentum <span class="th-sub">0–100</span></th>
+            <th>Verdict</th>
+          </tr>
+        </thead>
+        <tbody id="scoreBody"><tr><td colspan="9" class="loading-cell">Fetching live sector data from CoinGecko…</td></tr></tbody>
+      </table>
+    </div>
+    <p class="hint">Click a sector row to open its deep dive below.</p>
+  </section>
+
+  <section class="panel" id="radarPanel">
+    <div class="panel-head">
+      <h2>02 · Rotation radar</h2>
+      <p>Each bubble is a narrative. Right = gaining share over 7 days. Up = gaining share over 30 days. Size = market cap. The money is moving toward the top-right.</p>
+    </div>
+    <div class="radar-wrap">
+      <canvas id="radarCanvas" width="1080" height="560"></canvas>
+      <div class="radar-legend">
+        <span><i class="dot in"></i> Rotating in</span>
+        <span><i class="dot out"></i> Rotating out</span>
+        <span><i class="dot flat"></i> Drifting</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="deepdivePanel">
+    <div class="panel-head">
+      <h2>03 · Sector deep dive — <span id="ddTitle">pick a sector</span></h2>
+      <p id="ddSub">Select a sector in the scoreboard to see its top coins, sparklines and breadth.</p>
+    </div>
+    <div class="dd-stats" id="ddStats"></div>
+    <div class="table-wrap">
+      <table id="ddTable">
+        <thead><tr><th class="l">#</th><th class="l">Coin</th><th>Price</th><th>7d</th><th>30d</th><th>Market cap</th><th>24h vol</th><th class="l">Last 7 days</th></tr></thead>
+        <tbody id="ddBody"><tr><td colspan="8" class="loading-cell">No sector selected yet.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" id="solanaPanel">
+    <div class="panel-head">
+      <h2>04 · Solana onchain pulse</h2>
+      <p>Live Solana data from CoinGecko's onchain API: the DEX pools traders are actually moving into right now, plus the Solana ecosystem's biggest coins and SOL's 30-day path.</p>
+    </div>
+    <div class="sol-grid">
+      <div class="sol-col">
+        <h3>Trending Solana DEX pools</h3>
+        <div class="table-wrap">
+          <table id="poolTable">
+            <thead><tr><th class="l">Pool</th><th>Price</th><th>24h</th><th>FDV</th><th>24h vol</th></tr></thead>
+            <tbody id="poolBody"><tr><td colspan="5" class="loading-cell">Loading Solana pools…</td></tr></tbody>
+          </table>
+        </div>
+        <h3 class="sub-h">Solana ecosystem — top coins</h3>
+        <div class="table-wrap">
+          <table id="ecoTable">
+            <thead><tr><th class="l">Coin</th><th>Price</th><th>7d</th><th>Market cap</th></tr></thead>
+            <tbody id="ecoBody"><tr><td colspan="4" class="loading-cell">Loading ecosystem…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="sol-col">
+        <h3>SOL — last 30 days</h3>
+        <canvas id="solChart" width="520" height="260"></canvas>
+        <div class="sol-stats" id="solStats"></div>
+        <h3 class="sub-h">Trending now</h3>
+        <div id="trendingList" class="trending"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="notePanel">
+    <div class="panel-head">
+      <h2>05 · The weekly note</h2>
+      <p>Auto-written from this week's numbers — no opinions, only what the data says. Regenerated on every refresh.</p>
+    </div>
+    <article class="note" id="weeklyNote"><p>Writing the note…</p></article>
+  </section>
+
+  <section class="panel" id="methodPanel">
+    <div class="panel-head">
+      <h2>06 · Methodology &amp; sources</h2>
+    </div>
+    <div class="method">
+      <p><strong>What "rotation" means here.</strong> Every narrative sector is measured as a share of the total crypto market (CoinGecko <code>/global</code> total market cap). A sector's <em>flow</em> is the change in that share, in percentage points, over 7 and 30 days. A sector gains share when it falls less — or rises more — than the market as a whole. That is the money moving.</p>
+      <p><strong>How past market caps are estimated.</strong> CoinGecko's public API returns each coin's current market cap and its 7-day / 30-day <em>price</em> change. A coin's market cap 7 days ago is estimated as <code>mc_now / (1 + price_change_7d)</code>, i.e. assuming circulating supply was roughly constant over the window. That is a standard approximation for short windows; 24h figures use CoinGecko's exact <code>market_cap_change_24h</code> field. Sector market caps are the sum of the sector's top 10 coins by market cap. Sector membership (which 10 coins define a sector) is fixed from the CoinGecko category ranking at build time and listed in the source; all prices and market caps are fetched live.</p>
+      <p><strong>Momentum score (0–100).</strong> A relative rank, not an absolute grade: each sector's 7d flow, 30d flow and median 7d price change are combined, then ranked against the other sectors. 100 = the strongest rotation in the set this week, 0 = the weakest. It is designed to stay meaningful in any market regime — up, down or flat.</p>
+      <p><strong>Breadth.</strong> How many of the sector's top 10 coins are up over 7 days. A sector can lose share while most of its coins rise (narrow leadership) or gain share on a handful of names — breadth tells you which.</p>
+      <p><strong>Data &amp; caching.</strong> All data comes from the CoinGecko public API v3 (no API key): <code>/global</code>, <code>/search/trending</code>, <code>/coins/solana/market_chart</code> and <code>/onchain/networks/solana/trending_pools</code>, plus <em>one</em> <code>/coins/markets?ids=…</code> call that fetches all 104 sector coins at once — six calls per refresh in total, deliberately inside the free API's rate limit. Responses are cached in the browser for 10 minutes. If the live API is unreachable or rate-limited, the app falls back to a real snapshot captured at build time, clearly labelled with its capture time — never fabricated data.</p>
+      <p><strong>Solana integration.</strong> The Solana onchain pulse (Section 04) reads live Solana DEX pools from CoinGecko's onchain API (network id <code>solana</code>), the Solana-ecosystem coin board, and SOL's own price path. The product is about Solana narratives first: Solana memes, tokenized stocks on Solana (xStocks), and the Solana ecosystem are tracked as first-class sectors.</p>
+      <p class="attr">Market data provided by <a href="https://www.coingecko.com/" target="_blank" rel="noopener">CoinGecko</a>. Built for the CoinGecko Long Tail hackathon, Analytics track, December 2026.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>ROTATION RADAR — a CoinGecko Long Tail hackathon entry. Data: CoinGecko public API. Not financial advice.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
